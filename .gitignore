@@ -1,0 +1,14 @@
+/backend/target/
+/frontend/dist/
+/frontend/node_modules/
+/frontend/test-results/
+/frontend/playwright-report/
+/.vscode/
+/.github/modernize/
+/.idea/
+/backend/.idea/
+*.iml
+*.log
+.env
+.env.*
+!.env.example

@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: tableflow
+  datasource:
+    url: "${TABLEFLOW_DB_URL:jdbc:mysql://127.0.0.1:3306/tableflow}"
+    username: ${TABLEFLOW_DB_USER:tableflow}
+    password: "${TABLEFLOW_DB_PASSWORD:}"
+    hikari:
+      data-source-properties:
+        connectionTimeZone: UTC
+        forceConnectionTimeZoneToSession: "true"
+        preserveInstants: "true"
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
+    mapper:
+      allow-coercion-of-scalars: false
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+    arg-name-based-constructor-auto-mapping: true
+
+server:
+  address: ${TABLEFLOW_BIND_ADDRESS:127.0.0.1}
+  port: ${TABLEFLOW_PORT:8080}
+  forward-headers-strategy: none
+
+tableflow:
+  demo-mode: ${TABLEFLOW_DEMO_MODE:false}
+  hold-seconds: ${TABLEFLOW_HOLD_SECONDS:180}
+  expire-interval-ms: ${TABLEFLOW_EXPIRE_INTERVAL_MS:1000}
+  public-origin: "${TABLEFLOW_PUBLIC_ORIGIN:}"
