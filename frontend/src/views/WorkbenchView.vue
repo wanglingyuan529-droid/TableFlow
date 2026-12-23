@@ -464,6 +464,19 @@ const dialogActionText = computed(() => {
   if (dialogMode.value === 'cancel') return '确认取消'
   return '生成号码'
 })
+const dialogSubtitle = computed(() => {
+  if (dialogMode.value === 'issue') return '填写到店人数与需求，生成候位号码'
+  if (dialogMode.value === 'edit' && dialogTicket.value) return label(dialogTicket.value) + ' 号'
+  if (dialogMode.value === 'direct') return (dialogCode.value ?? '') + ' 桌 · 登记入座人数'
+  if (dialogMode.value === 'cancel' && dialogTicket.value) return label(dialogTicket.value) + ' 号'
+  return ''
+})
+const dialogHint = computed(() => {
+  if (dialogMode.value === 'issue') return `将生成 ${existingCategory(draft.value.partySize)} 类号码，排入该类队尾`
+  if (dialogMode.value === 'direct') return '确认后开始计算用餐时长'
+  if (dialogMode.value === 'edit') return changingCategory.value ? '' : '保存后保留原排队顺位'
+  return ''
+})
 
 async function submitDialog() {
   if (actionPending.value) return
@@ -909,19 +922,21 @@ async function requeue() {
       <header>
         <div>
           <h2 id="bench-dialog-title">{{ dialogTitle }}</h2>
-          <p v-if="dialogMode === 'edit' && dialogTicket">{{ label(dialogTicket) }} 号</p>
-          <p v-if="dialogMode === 'direct'">{{ dialogCode }} 桌</p>
+          <p v-if="dialogSubtitle">{{ dialogSubtitle }}</p>
         </div>
         <button type="button" class="tf-icon-button" aria-label="关闭" :disabled="actionPending" @click="dismissDialog"><X :size="20" /></button>
       </header>
       <form @submit.prevent="submitDialog">
         <p v-if="dialogMode === 'cancel' && dialogTicket" class="bench-dialog__warning">确认取消 {{ dialogTicket.number }}？{{ dialogTicket.status === 'CALLED' ? '已保留的餐桌将立即释放。' : '该号码将移出候位队列。' }}</p>
-        <PartyFields v-else v-model="draft" compact />
+        <PartyFields v-else v-model="draft" compact :category="existingCategory(draft.partySize)" />
         <p v-if="changingCategory" class="bench-dialog__warning" role="status">人数将变更为 {{ existingCategory(draft.partySize) }} 类，确认后旧号取消，并在新队列末尾取号。</p>
         <p v-if="dialogError" class="tf-alert" role="alert">{{ dialogError }}</p>
         <footer>
-          <button type="button" class="tf-button tf-secondary" :disabled="actionPending" @click="dismissDialog">返回</button>
-          <button type="submit" class="tf-button" :class="dialogMode === 'cancel' ? 'tf-danger' : 'tf-primary'" :disabled="actionPending">{{ dialogActionText }}</button>
+          <p v-if="dialogHint" class="bench-dialog__hint">{{ dialogHint }}</p>
+          <div class="bench-dialog__actions">
+            <button type="button" class="tf-button tf-secondary" :disabled="actionPending" @click="dismissDialog">返回</button>
+            <button type="submit" class="tf-button" :class="dialogMode === 'cancel' ? 'tf-danger' : 'tf-primary'" :disabled="actionPending">{{ dialogActionText }}</button>
+          </div>
         </footer>
       </form>
     </dialog>
