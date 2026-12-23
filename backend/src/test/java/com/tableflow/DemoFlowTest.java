@@ -137,6 +137,28 @@ class DemoFlowTest {
         assertThat(tables.get("B03")).isIn("AVAILABLE", "OCCUPIED");
     }
 
+    @Test
+    void seatsSimulatedGuestWhoseFacilityRequirementWasFoldedIntoTheNote() throws Exception {
+        post("/api/staff/demo/reset", "{\"confirm\":\"RESET_DEMO\",\"scenario\":\"peak\"}", key(), 200);
+        // 与 DemoService.generateGuest 相同的下单方式：带婴儿车需求、备注“模拟到店”。
+        // 业务层的 normalize 会把设施需求折进备注（“模拟到店；有婴儿车空间”），模拟器仍须认出这是模拟顾客。
+        JsonNode created = post("/api/tickets",
+                "{\"partySize\":2,\"required\":[\"STROLLER_SPACE\"],\"note\":\"模拟到店\"}", key(), 201).get("ticket");
+        assertThat(created.get("note").asString()).isEqualTo("模拟到店；有婴儿车空间");
+        String id = created.get("id").asString();
+
+        post("/api/staff/demo/advance", "{\"minutes\":1}", key(), 200);
+
+        JsonNode seated = null;
+        for (JsonNode ticket : get("/api/staff/board").json().get("tickets")) {
+            if (ticket.get("id").asString().equals(id)) {
+                seated = ticket;
+            }
+        }
+        assertThat(seated).as("带婴儿车需求的模拟顾客应在推进后被自动入座").isNotNull();
+        assertThat(seated.get("status").asString()).isEqualTo("DINING");
+    }
+
     private String key() {
         return UUID.randomUUID().toString();
     }

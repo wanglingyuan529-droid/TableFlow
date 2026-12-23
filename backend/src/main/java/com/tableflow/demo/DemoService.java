@@ -190,7 +190,8 @@ public class DemoService {
 
     private void seatSimulatedGuests(Instant now) {
         for (Ticket ticket : mapper.activeTickets()) {
-            if (ticket.status() != TicketStatus.WAITING || !DemoFixture.SIMULATED_GUEST.equals(ticket.note())) {
+            // 设施需求（如婴儿车）会被 normalize 拼进备注，形如“模拟到店；有婴儿车空间”，所以按前缀识别。
+            if (ticket.status() != TicketStatus.WAITING || !ticket.note().startsWith(DemoFixture.SIMULATED_GUEST)) {
                 continue;
             }
             if (ticket.createdAt().plusSeconds(38 * 60L).isBefore(now)) {
