@@ -102,7 +102,7 @@ class DemoFixture {
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
         Ticket ticket = new Ticket(UUID.randomUUID().toString(), date, category, number, size,
                 required, preferred, SIMULATED_GUEST, token, status, created, null,
-                null, seated, departed, table, null);
+                null, seated, departed, table, null, true);
         mapper.insertTicket(ticket);
         return ticket;
     }

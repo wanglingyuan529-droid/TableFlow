@@ -190,7 +190,7 @@ public class DemoService {
 
     private void seatSimulatedGuests(Instant now) {
         for (Ticket ticket : mapper.activeTickets()) {
-            if (ticket.status() != TicketStatus.WAITING || !DemoFixture.SIMULATED_GUEST.equals(ticket.note())) {
+            if (ticket.status() != TicketStatus.WAITING || !ticket.simulated()) {
                 continue;
             }
             if (ticket.createdAt().plusSeconds(38 * 60L).isBefore(now)) {
@@ -209,7 +209,7 @@ public class DemoService {
         int size = PARTY_SIZES.get(random.nextInt(PARTY_SIZES.size()));
         Set<Feature> required = size <= 6 && random.nextInt(6) == 0 ? Set.of(Feature.STROLLER_SPACE) : Set.of();
         Set<Feature> preferred = random.nextInt(3) == 0 ? Set.of(Feature.WINDOW) : Set.of();
-        restaurant.issue(requestKey(), new TicketInput(size, required, preferred, DemoFixture.SIMULATED_GUEST));
+        restaurant.issueSimulated(requestKey(), new TicketInput(size, required, preferred, DemoFixture.SIMULATED_GUEST));
     }
 
     private int mealDuration(int partySize) {

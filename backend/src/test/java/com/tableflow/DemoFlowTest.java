@@ -1,7 +1,12 @@
 package com.tableflow;
 
+import com.tableflow.domain.Restaurant.Feature;
+import com.tableflow.domain.Restaurant.TicketInput;
+import com.tableflow.domain.Restaurant.TicketView;
+import com.tableflow.service.RestaurantService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -16,6 +21,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,6 +37,9 @@ class DemoFlowTest {
 
     @LocalServerPort
     int port;
+
+    @Autowired
+    RestaurantService restaurant;
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
@@ -137,14 +146,83 @@ class DemoFlowTest {
         assertThat(tables.get("B03")).isIn("AVAILABLE", "OCCUPIED");
     }
 
+    @Test
+    void seatsSimulatedGuestWhoseFacilityRequirementWasFoldedIntoTheNote() throws Exception {
+        post("/api/staff/demo/reset", "{\"confirm\":\"RESET_DEMO\",\"scenario\":\"peak\"}", key(), 200);
+        TicketView created = restaurant.issueSimulated(key(),
+                new TicketInput(2, Set.of(Feature.STROLLER_SPACE), Set.of(), "模拟到店")).ticket();
+        assertThat(created.note()).isEqualTo("模拟到店；有婴儿车空间");
+
+        post("/api/staff/demo/advance", "{\"minutes\":1}", key(), 200);
+
+        assertThat(ticketStatus(created.id())).isEqualTo("DINING");
+    }
+
+    @Test
+    void keepsOrdinaryTicketsWaitingRegardlessOfTheirNotes() throws Exception {
+        post("/api/staff/demo/reset", "{\"confirm\":\"RESET_DEMO\",\"scenario\":\"classroom\"}", key(), 200);
+        String customer = post("/api/tickets",
+                "{\"partySize\":2,\"note\":\"模拟到店（请前台安排）\"}", key(), 201)
+                .get("ticket").get("id").asString();
+        String staff = post("/api/staff/tickets",
+                "{\"partySize\":3,\"note\":\"模拟到店\"}", key(), 201)
+                .get("ticket").get("id").asString();
+
+        post("/api/staff/demo/advance", "{\"minutes\":1}", key(), 200);
+        assertThat(ticketStatus(customer)).isEqualTo("WAITING");
+        assertThat(ticketStatus(staff)).isEqualTo("WAITING");
+
+        TicketView simulated = restaurant.issueSimulated(key(),
+                new TicketInput(2, Set.of(), Set.of(), "等同伴到齐")).ticket();
+        post("/api/staff/demo/advance", "{\"minutes\":39}", key(), 200);
+
+        assertThat(ticketStatus(simulated.id())).isEqualTo("CANCELLED");
+        assertThat(ticketStatus(customer)).isEqualTo("WAITING");
+        assertThat(ticketStatus(staff)).isEqualTo("WAITING");
+    }
+
+    @Test
+    void keepsGeneratedGuestSimulatedAfterStaffChangesTheNoteAndReissuesTheTicket() throws Exception {
+        post("/api/staff/demo/reset", "{\"confirm\":\"RESET_DEMO\",\"scenario\":\"classroom\"}", key(), 200);
+        post("/api/staff/demo/arrivals", "{\"count\":1}", key(), 200);
+        JsonNode generated = null;
+        for (JsonNode ticket : get("/api/staff/board").json().get("tickets")) {
+            if (ticket.get("status").asString().equals("WAITING")) {
+                generated = ticket;
+                break;
+            }
+        }
+        assertThat(generated).isNotNull();
+        int newPartySize = generated.get("category").asString().equals("A") ? 8 : 2;
+        String id = generated.get("id").asString();
+        JsonNode replaced = write("PATCH", "/api/staff/tickets/" + id,
+                """
+                {"partySize":%d,"note":"靠窗优先","confirmCategoryChange":true}
+                """.formatted(newPartySize), key(), 200).get("ticket");
+        assertThat(replaced.get("note").asString()).isEqualTo("靠窗优先");
+        assertThat(ticketStatus(id)).isEqualTo("CANCELLED");
+
+        post("/api/staff/demo/advance", "{\"minutes\":1}", key(), 200);
+
+        assertThat(ticketStatus(replaced.get("id").asString())).isEqualTo("DINING");
+    }
+
+    private String ticketStatus(String id) throws Exception {
+        return get("/api/staff/tickets/" + id).json().get("status").asString();
+    }
+
     private String key() {
         return UUID.randomUUID().toString();
     }
 
     private JsonNode post(String path, String payload, String key, int status) throws Exception {
+        return write("POST", path, payload, key, status);
+    }
+
+    private JsonNode write(String method, String path, String payload, String key, int status) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(uri(path)).timeout(Duration.ofSeconds(8))
                 .header("Content-Type", "application/json").header("Idempotency-Key", key)
-                .POST(HttpRequest.BodyPublishers.ofString(payload)).build();
+                .method(method, HttpRequest.BodyPublishers.ofString(payload)).build();
         HttpResponse<String> reply = http.send(request, HttpResponse.BodyHandlers.ofString());
         assertThat(reply.statusCode()).as(reply.body()).isEqualTo(status);
         return JSON.readTree(reply.body());

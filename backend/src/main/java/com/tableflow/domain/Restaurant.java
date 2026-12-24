@@ -80,29 +80,30 @@ public final class Restaurant {
             String id, LocalDate businessDate, Category category, int number, int partySize,
             String requiredFeatures, String preferredFeatures, String note, String accessToken,
             TicketStatus status, Instant createdAt, Instant calledAt, Instant holdUntil,
-            Instant seatedAt, Instant departedAt, String tableCode, String replacedBy) {
+            Instant seatedAt, Instant departedAt, String tableCode, String replacedBy, boolean simulated) {
 
         public Ticket withNeeds(int size, String required, String preferred, String newNote) {
             return new Ticket(id, businessDate, category, number, size, required, preferred, newNote,
-                    accessToken, status, createdAt, calledAt, holdUntil, seatedAt, departedAt, tableCode, replacedBy);
+                    accessToken, status, createdAt, calledAt, holdUntil, seatedAt, departedAt, tableCode, replacedBy,
+                    simulated);
         }
 
         public Ticket called(String code, Instant now, Instant deadline) {
             return new Ticket(id, businessDate, category, number, partySize, requiredFeatures,
                     preferredFeatures, note, accessToken, TicketStatus.CALLED, createdAt, now,
-                    deadline, seatedAt, departedAt, code, replacedBy);
+                    deadline, seatedAt, departedAt, code, replacedBy, simulated);
         }
 
         public Ticket seated(String code, Instant now) {
             return new Ticket(id, businessDate, category, number, partySize, requiredFeatures,
                     preferredFeatures, note, accessToken, TicketStatus.DINING, createdAt, calledAt,
-                    holdUntil, now, departedAt, code, replacedBy);
+                    holdUntil, now, departedAt, code, replacedBy, simulated);
         }
 
         public Ticket ended(TicketStatus newStatus, Instant left, String replacement) {
             return new Ticket(id, businessDate, category, number, partySize, requiredFeatures,
                     preferredFeatures, note, accessToken, newStatus, createdAt, calledAt, holdUntil,
-                    seatedAt, left, tableCode, replacement);
+                    seatedAt, left, tableCode, replacement, simulated);
         }
     }
 
