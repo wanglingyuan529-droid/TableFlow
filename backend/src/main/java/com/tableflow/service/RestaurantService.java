@@ -71,12 +71,21 @@ public class RestaurantService {
 
     @Transactional
     public IssuedTicket issue(String requestId, TicketInput input) {
+        return issue(requestId, input, false);
+    }
+
+    @Transactional
+    public IssuedTicket issueSimulated(String requestId, TicketInput input) {
+        return issue(requestId, input, true);
+    }
+
+    private IssuedTicket issue(String requestId, TicketInput input, boolean simulated) {
         Needs needs = validate(input);
-        Command command = begin(requestId, "issue", needs);
+        Command command = begin(requestId, simulated ? "issue-simulated" : "issue", needs);
         if (command.previous() != null) {
             return issued(replayedTicket(command));
         }
-        return issued(saveNewTicket(command, needs, now()));
+        return issued(saveNewTicket(command, needs, now(), simulated));
     }
 
     @Transactional
@@ -88,7 +97,7 @@ public class RestaurantService {
             return issued(replayedTicket(command));
         }
         Instant now = now();
-        Ticket ticket = insertTicket(needs, now);
+        Ticket ticket = insertTicket(needs, now, false);
         Ticket seated = assignNew(ticket, code, now, true);
         save(command, seated.id());
         return issued(seated);
@@ -172,7 +181,7 @@ public class RestaurantService {
                         "人数已跨类别，确认后将重新取号并排到新队列末尾",
                         Map.of("category", nextCategory.name()));
             }
-            Ticket replacement = saveNewTicket(command, needs, now());
+            Ticket replacement = saveNewTicket(command, needs, now(), ticket.simulated());
             mapper.updateTicket(ticket.ended(TicketStatus.CANCELLED, null, replacement.id()));
             return issued(replacement);
         }
@@ -214,7 +223,7 @@ public class RestaurantService {
             throw conflict("ALREADY_REQUEUED", "该号码已经重新取号");
         }
         Needs needs = new Needs(ticket.partySize(), ticket.requiredFeatures(), ticket.preferredFeatures(), ticket.note());
-        Ticket replacement = saveNewTicket(command, needs, now());
+        Ticket replacement = saveNewTicket(command, needs, now(), ticket.simulated());
         mapper.updateTicket(ticket.ended(TicketStatus.NO_SHOW, null, replacement.id()));
         return issued(replacement);
     }
@@ -594,13 +603,13 @@ public class RestaurantService {
         return ticket.tableCode() == null ? List.of() : List.of(ticket.tableCode());
     }
 
-    private Ticket saveNewTicket(Command command, Needs needs, Instant now) {
-        Ticket ticket = insertTicket(needs, now);
+    private Ticket saveNewTicket(Command command, Needs needs, Instant now, boolean simulated) {
+        Ticket ticket = insertTicket(needs, now, simulated);
         save(command, ticket.id());
         return ticket;
     }
 
-    private Ticket insertTicket(Needs needs, Instant now) {
+    private Ticket insertTicket(Needs needs, Instant now, boolean simulated) {
         Category category = Category.forPartySize(needs.size());
         LocalDate date = LocalDate.ofInstant(now, clock.getZone());
         Integer previous = mapper.sequence(date, category);
@@ -611,7 +620,7 @@ public class RestaurantService {
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
         Ticket ticket = new Ticket(UUID.randomUUID().toString(), date, category, number, needs.size(),
                 needs.required(), needs.preferred(), needs.note(), token, TicketStatus.WAITING,
-                now, null, null, null, null, null, null);
+                now, null, null, null, null, null, null, simulated);
         mapper.insertTicket(ticket);
         return ticket;
     }

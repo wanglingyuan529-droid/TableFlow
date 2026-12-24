@@ -35,7 +35,7 @@ public interface RestaurantMapper {
             required_features AS requiredFeatures, preferred_features AS preferredFeatures, note,
             access_token AS accessToken, status, created_at AS createdAt, called_at AS calledAt,
             hold_until AS holdUntil, seated_at AS seatedAt, departed_at AS departedAt,
-            table_code AS tableCode, replaced_by AS replacedBy
+            table_code AS tableCode, replaced_by AS replacedBy, simulated
             """;
 
     String QUEUE_ORDER = "ORDER BY created_at, business_date, ticket_number, id";
@@ -90,11 +90,12 @@ public interface RestaurantMapper {
             INSERT INTO tickets (
                 id, business_date, category, ticket_number, party_size,
                 required_features, preferred_features, note, access_token, status,
-                created_at, called_at, hold_until, seated_at, departed_at, table_code, replaced_by
+                created_at, called_at, hold_until, seated_at, departed_at, table_code, replaced_by, simulated
             ) VALUES (
                 #{id}, #{businessDate}, #{category}, #{number}, #{partySize},
                 #{requiredFeatures}, #{preferredFeatures}, #{note}, #{accessToken}, #{status},
-                #{createdAt}, #{calledAt}, #{holdUntil}, #{seatedAt}, #{departedAt}, #{tableCode}, #{replacedBy}
+                #{createdAt}, #{calledAt}, #{holdUntil}, #{seatedAt}, #{departedAt}, #{tableCode}, #{replacedBy},
+                #{simulated}
             )
             """)
     void insertTicket(Ticket ticket);
